@@ -1,212 +1,201 @@
 # WebIntentOS
 
-An intent-driven financial operations workspace for the SpectoV National Hackathon 2026, Web Development track (SNH-WD-05).
+**Intent-driven financial operations platform**
 
-WebIntentOS helps operations teams investigate payment transactions. It interprets supported instructions, builds deterministic plans, and—after explicit approval—runs read-only transaction queries while recording workflow and audit status.
+[Live application](https://web-intent-os-pearl.vercel.app/) · [API service](https://webintentos-1-9cyt.onrender.com) · [GitHub repository](https://github.com/Siddaji/WebIntentOS)
+
+WebIntentOS converts natural-language financial investigation requests into structured, permission-checked, auditable workflows. It is a hackathon demonstration built around synthetic transaction data, not a connection to real banking systems.
+
+## What it does
+
+- Interprets supported investigation requests with the Gemini API.
+- Validates the interpretation and creates deterministic workflow plans.
+- Shows the plan for review and requires explicit user approval and confirmation before execution.
+- Enforces `ADMIN`, `ANALYST`, and `VIEWER` access rules.
+- Investigates transactions and analyzes failed transactions and gateway failure rates.
+- Generates saved transaction reports and aggregate CSV exports.
+- Persists workflow execution history, step results, and audit events.
+- Presents transaction statistics and recent activity on the dashboard.
+
+## Application pages
+
+- **Overview** — transaction totals, payment outcomes, gateway failure rates, and recent transactions.
+- **Transactions** — searchable, filterable transaction records and transaction details.
+- **Intent Workspace** — interpret a supported instruction, review the workflow plan, and approve or confirm execution.
+- **Reports** and **Report Details** — generate aggregate reports, review saved results, and export CSV.
+- **Execution History** and **Execution Details** — inspect owned workflow records, statuses, steps, and results.
+- **Settings** — review account, role, and current session information.
 
 ## Architecture
 
-- Frontend: React, TypeScript, Vite
-- Backend: Node.js, Express, TypeScript
-- Database: PostgreSQL through Prisma
-- Authentication: JWT bearer tokens with bcrypt demo-account hashes
-- Authorization: ADMIN, ANALYST, and VIEWER roles
-- AI: Google Gemini interprets natural-language instructions only
-- Workflow engine: Zod validates intent; a deterministic backend planner and registry construct and execute approved read-only actions
+- **Frontend:** React, TypeScript, Vite, and React Router.
+- **Backend:** Node.js, Express, and TypeScript.
+- **Database:** PostgreSQL accessed through Prisma ORM.
+- **Intent interpretation:** Google Gemini Developer API, used on the backend.
+- **Authentication and authorization:** JWT bearer tokens, bcrypt password hashes, and server-side role checks.
+- **Validation:** Zod schemas for request data and Gemini intent output.
 
-## Requirements
+## Security and execution boundaries
 
-- Node.js 20.19 or newer
+Gemini interprets a request; it does not produce executable code or access the database. The backend validates the interpretation, then constructs a deterministic plan using a fixed action registry. Only registered actions can execute.
+
+Users review the plan and explicitly approve and confirm execution in the Intent Workspace. The backend also enforces authentication, role permissions, workflow ownership, and workflow state. Investigation actions read transaction data and do not modify financial records. WebIntentOS has no real banking integration and cannot transfer money, issue refunds, or mutate transactions. Workflow, step, report, and audit records are persisted as application records.
+
+Reports contain aggregate counts and filters rather than individual transaction details. Report access and workflow history are scoped to the authenticated user. Audit records capture workflow and report operations.
+
+## Database and migrations
+
+The Prisma schema defines:
+
+- `User` and the `UserRole` enum (`ADMIN`, `ANALYST`, `VIEWER`).
+- `Transaction` for synthetic payment records.
+- `WorkflowExecution` and `WorkflowStep` for planned and executed investigations.
+- `AuditLog` for persisted application events.
+- `Report` for saved report metadata and an optional JSONB aggregate snapshot.
+
+Checked-in migrations:
+
+1. `20261204213000_initial_schema` — creates the initial schema, tables, indexes, and relations.
+2. `20261208130000_add_report_snapshot` — adds the nullable `Report.snapshot` JSONB column.
+
+From the repository root, `npm --prefix server run db:deploy` applies pending checked-in migrations; it does not reset or seed the database.
+
+## Synthetic dataset
+
+The deterministic transaction seed creates **420 synthetic records**:
+
+- **287 SUCCESS**
+- **76 FAILED**
+- **57 PENDING**
+
+Records use synthetic references, payment gateways, currencies, amounts, dates, and failure reasons. They do not represent real customers or payments.
+
+## Screenshots
+
+These are existing repository screenshots; no screenshots have been fabricated.
+
+<p><img src="docs/screenshots/task06-dashboard-desktop.png" alt="WebIntentOS transaction dashboard" width="800"></p>
+
+<p><img src="docs/screenshots/task06-transactions-mobile.png" alt="Transaction records and filters on a mobile viewport" width="400"></p>
+
+<p><img src="docs/screenshots/task07-intent-desktop.png" alt="Structured interpretation and workflow preview" width="800"></p>
+
+<p><img src="docs/screenshots/task08-workflow-desktop.png" alt="Deterministic workflow plan" width="800"></p>
+
+Additional existing mobile screenshots are available in [`docs/screenshots/`](docs/screenshots/).
+
+## Local development
+
+### Requirements
+
+- Node.js `22.23.2` (the version in `.node-version`)
 - npm
+- PostgreSQL
 
-## Install
+### Install and configure
 
-Install each application independently:
+From the repository root:
 
 ```bash
-npm --prefix client install
-npm --prefix server install
+npm --prefix client ci
+npm --prefix server ci
 ```
 
-Copy `client/.env.example` to `client/.env` and `server/.env.example` to `server/.env` to customize local settings.
+Copy `client/.env.example` to `client/.env` and `server/.env.example` to `server/.env`. Replace the server placeholders with local PostgreSQL connection URLs and a local JWT secret. Do not commit `.env` files.
 
-## Environment variables
+Generate and validate the Prisma client, then apply the checked-in migrations to the configured database:
 
-### Client
-
-- `VITE_API_URL` — API base URL, for example `http://localhost:3000/api`.
-
-### Server
-
-- `PORT` — API port; defaults to `3000`.
-- `DATABASE_URL` — Prisma PostgreSQL pool connection URL.
-- `DIRECT_URL` — Prisma direct PostgreSQL connection URL.
-- `CLIENT_ORIGIN` — exact allowed browser origin.
-- `NODE_ENV` — `development`, `test`, or `production`.
-- `JWT_SECRET` — random secret of at least 32 characters.
-- `JWT_EXPIRES_IN` — JWT lifetime in seconds.
-- `GEMINI_API_KEY` — server-side Gemini Developer API key.
-- `GEMINI_MODEL` — Gemini model name; defaults to `gemini-3.5-flash-lite`.
-
-In development, the API also allows the `localhost` and `127.0.0.1` loopback alias of the configured client origin. Never place Gemini, JWT, database, or demo credentials in `VITE_*` variables or the browser bundle.
-
-## Database setup and seeding
-
-From the project root:
-
-```powershell
+```bash
 npm --prefix server run db:generate
 npm --prefix server run db:validate
 npm --prefix server run db:deploy
 ```
 
-In development, transaction and demo-account data can be seeded with:
-
-```powershell
-$env:DEMO_USER_PASSWORD = "<local-only password>"
-npm --prefix server run db:seed
-npm --prefix server run db:seed:transactions
-Remove-Item Env:DEMO_USER_PASSWORD
-```
-
-Replace the example password with a strong, local-only value before running the user seed. The transaction seed contains synthetic records only. Never run either seed command in production.
-
-## Demo accounts
-
-- `admin@webintentos.dev` — ADMIN
-- `analyst@webintentos.dev` — ANALYST
-- `viewer@webintentos.dev` — VIEWER
-
-The existing Neon deployment target contains records for these demo-account identities. Their passwords were not inspected or changed during deployment preparation. Do not expose login publicly until each account has an individually provisioned production credential. Do not publish, reuse, or configure a development seed password in a deployed environment.
-
-## Development
-
-Run either application from the project root:
+Start the applications in separate terminals from the repository root:
 
 ```bash
-npm run dev:client
 npm run dev:server
+npm run dev:client
 ```
 
-The client can run at `http://localhost:5173` or `http://127.0.0.1:5173` in development; the API allows the configured `CLIENT_ORIGIN` and its loopback alias. The API server defaults to `http://localhost:3000`. Set `VITE_API_URL` in `client/.env` to configure the API base URL; its example value is `http://localhost:3000/api`.
+The Vite client runs at `http://localhost:5173`; the API defaults to `http://localhost:3000`. The client uses `VITE_API_URL` as its API base. The shared API configuration adds `/api` when it is absent and avoids duplicating the prefix when it is already present.
 
-The applications can also be started independently from their own directories with `npm run dev`.
+### Optional local seed
 
-## Main features
+The user seed requires a local-only `DEMO_USER_PASSWORD` and applies it to the seeded demo accounts; the transaction seed creates the 420 synthetic records. Do not run these seed commands in production.
 
-- JWT login and role-based navigation
-- Database-backed transaction dashboard and filters
-- Transaction detail pages
-- Gemini interpretation of supported financial-investigation instructions
-- Zod validation of structured intent
-- Deterministic workflow preview using a fixed action registry
-- Explicit approval and confirmation before read-only execution
-- Paginated execution history with persisted step results and status
-- Transaction investigation reports with saved aggregates and CSV export
-- Account settings with authenticated account and session information
-- Audit events for workflow planning, execution, report generation, and export
+```powershell
+$env:DEMO_USER_PASSWORD = "<local-only password value>"
+npm --prefix server run db:seed
+Remove-Item Env:DEMO_USER_PASSWORD
+npm --prefix server run db:seed:transactions
+```
 
-## Gemini and execution safety
+The optional one-time production account provisioner is separate from application startup and deployment. It updates three existing role accounts and requires `NODE_ENV=production` plus `PROVISION_ADMIN_EMAIL`, `PROVISION_ADMIN_PASSWORD`, `PROVISION_ANALYST_EMAIL`, `PROVISION_ANALYST_PASSWORD`, `PROVISION_VIEWER_EMAIL`, and `PROVISION_VIEWER_PASSWORD`. Run it only from a secure environment with database access; never commit or persist the credentials.
 
-Gemini is used only to interpret an instruction. It cannot generate executable actions, access Prisma, or execute SQL. Unsupported requests are rejected. Zod validates every Gemini response. The backend planner independently constructs approved workflow steps, and the execution engine revalidates persisted plans and workflow ownership before any database read.
+## Environment configuration
 
-Workflow execution is read-only. It does not alter transactions, create reports, issue refunds, move money, or perform arbitrary SQL.
+The server validates its environment in `server/src/config/env.ts`. Values below are descriptions or placeholders, not credentials.
 
-Reports are generated from database transaction aggregates and save their filters and aggregate results as a report snapshot. They do not store or export individual transaction details. ADMIN and ANALYST users can generate reports; authenticated users can inspect and export their own saved reports. Workflow history is also scoped to the authenticated owner, including for ADMIN accounts.
+- `VITE_API_URL` — **required at client build time**; local example: `http://localhost:3000/api`. In production, use the backend origin or its `/api` base.
+- `DATABASE_URL` — **required**; placeholder: `<Neon pooled PostgreSQL connection URL with TLS>`.
+- `DIRECT_URL` — **required**; placeholder: `<Neon direct PostgreSQL connection URL with TLS>`.
+- `JWT_SECRET` — **required**; placeholder: `<random secret of at least 32 characters>`.
+- `CLIENT_ORIGIN` — optional; defaults to `http://localhost:5173`. In production set it to the exact Vercel origin.
+- `PORT` — optional; defaults to `3000`. Render supplies this in production.
+- `NODE_ENV` — optional; defaults to `development`; use `production` on Render.
+- `JWT_EXPIRES_IN` — optional; defaults to `900` seconds.
+- `GEMINI_API_KEY` — optional for server startup, required for Gemini intent interpretation; placeholder: `<server-side Gemini API key>`.
+- `GEMINI_MODEL` — optional; defaults to `gemini-3.5-flash-lite`.
 
-Settings displays the authenticated account and client build information. Password changes are not available in the application; users should contact their account administrator for credential help.
+Keep database URLs, `JWT_SECRET`, and `GEMINI_API_KEY` on the backend. Do not put secrets in `VITE_*` variables or the browser bundle.
 
-## Backend deployment on Render
+## Production deployment
 
-The root `render.yaml` defines only the backend service. It builds from `server/`, runs pending Prisma migrations with `npm run db:deploy` before starting, and uses `/api/v1/health/ready` as its health check. Automatic deploys are disabled so a deployment starts only when explicitly initiated in Render.
+### Frontend — Vercel
 
-Commands used by the Render service:
+The live frontend is [web-intent-os-pearl.vercel.app](https://web-intent-os-pearl.vercel.app/). Set the build-time `VITE_API_URL` in the Vercel project to the backend origin, `https://webintentos-1-9cyt.onrender.com`. The frontend API configuration adds the `/api` prefix centrally, so API requests use `/api/v1/...`.
+
+### Backend — Render
+
+The live API is [webintentos-1-9cyt.onrender.com](https://webintentos-1-9cyt.onrender.com). It is a manually configured Render Free web service in Oregon, not a paid Blueprint deployment. The checked-in `render.yaml` describes a different paid Starter Blueprint and is not the configuration for this live service.
+
+For the manually configured backend service, use the `server` directory as the root and these build/start commands:
 
 ```text
-Build:       npm ci --include=dev && npm run db:generate && npm run build
-Pre-deploy:  npm run db:deploy
-Start:       npm start
+Build: npm ci --include=dev && npm run db:generate && npm run build
+Start: npm start
 ```
 
-The service uses the Node version in `.node-version`. Render supplies `PORT`; the Express server listens on `0.0.0.0` at that port. The blueprint uses Render's paid Starter (`0.5c-512mb`) plan because Render's pre-deploy command requires a paid web service. Review Render's current pricing before creating the service.
+The server listens on `0.0.0.0` and uses Render's `PORT`. Configure `NODE_ENV=production`, `CLIENT_ORIGIN=https://web-intent-os-pearl.vercel.app`, the two Neon connection variables, a strong `JWT_SECRET`, and the Gemini key/model in Render's environment settings. The production CORS policy permits the exact `CLIENT_ORIGIN`; it does not use a wildcard.
 
-### Render setup
+Render Free does not provide Render Shell access. To apply a new migration, run `npm --prefix server run db:deploy` from an authorized, secure environment with the production `DATABASE_URL` and `DIRECT_URL` supplied privately. Apply migrations before deploying code that depends on them. Do not run development migrations or seed commands against production.
 
-1. Push this repository, including `render.yaml`, to the Git provider connected to Render.
-2. In Render, create a **Blueprint** from the repository and review the `webintentos-api` service definition. Do not proceed until you accept the Starter plan's current price.
-3. Before the first deploy, set the prompted environment variables:
-   - `DATABASE_URL`: existing Neon pooled PostgreSQL URL, with TLS required (typically `sslmode=require`).
-   - `DIRECT_URL`: existing Neon direct PostgreSQL URL, with TLS required.
-   - `CLIENT_ORIGIN`: exact Vercel frontend origin, for example `https://your-app.vercel.app`, with no path or trailing slash.
-   - `GEMINI_API_KEY`: server-side Gemini Developer API key.
-4. Confirm Render generated `JWT_SECRET`. Do not replace it with an example or development value. `NODE_ENV`, `JWT_EXPIRES_IN`, and `GEMINI_MODEL` are set by the blueprint. Render provides `PORT`.
-5. Confirm the build runs `npm ci --include=dev`, `npm run db:generate`, and `npm run build`; the pre-deploy command is `npm run db:deploy`; and the health check is `/api/v1/health/ready`. Start the deployment manually. This does not seed users or transactions.
+### Database and health checks
 
-Keep all database URLs and API keys in Render's environment settings, not in this repository or any `VITE_*` setting. The existing `.gitignore` excludes `.env` files.
+The production database is Neon PostgreSQL. Use its pooled connection for `DATABASE_URL` and direct connection for `DIRECT_URL`; require TLS. Keep both values private.
 
-### Database migration and demo-user safety
+- `GET /api/v1/health` — API liveness.
+- `GET /api/v1/health/ready` — readiness check including a database query. This is the Render health-check path.
 
-The only checked-in migration is the initial schema migration; the existing Neon database reported its schema up to date during preparation. `prisma migrate deploy` applies only pending checked-in migrations and is not a reset or seed command. Review Render's migration output before relying on the service.
+## API overview
 
-Do not run `db:seed` or `db:seed:transactions` during deployment. The demo-user seed is opt-in and uses one `DEMO_USER_PASSWORD` for all three fixed demo accounts. For the existing Neon users, use the manual one-time provisioning procedure below instead. This procedure updates password hashes only, validates the expected role for each existing account, and does not create users.
+All API routes use the `/api/v1` prefix. Health checks and login are public; other endpoints require a valid JWT unless noted. Request validation is performed by Zod.
 
-#### One-time production credential provisioning
+- `POST /api/v1/auth/login` — authenticate and receive a JWT.
+- `GET /api/v1/auth/me` — return the authenticated account.
+- `GET /api/v1/dashboard/summary` — transaction totals and gateway statistics.
+- `GET /api/v1/transactions` and `GET /api/v1/transactions/:id` — list/filter and inspect transactions.
+- `POST /api/v1/intents/interpret` — interpret a supported instruction; ADMIN and ANALYST.
+- `GET /api/v1/workflows` and `GET /api/v1/workflows/:workflowId` — list and inspect the caller's workflow history.
+- `POST /api/v1/workflows/plan` — validate and save a deterministic plan; ADMIN and ANALYST.
+- `POST /api/v1/workflows/:workflowId/execute` — execute an owned planned workflow after UI confirmation; ADMIN and ANALYST.
+- `GET /api/v1/reports` and `GET /api/v1/reports/:reportId` — list and inspect the caller's reports.
+- `POST /api/v1/reports` — generate an aggregate report; ADMIN and ANALYST.
+- `GET /api/v1/reports/:reportId/export.csv` — export the caller's saved aggregate report.
 
-The script is not part of build, startup, or deployment commands. Run it manually from the Render Shell for the backend service, whose working directory is `server/`. Enter each password at the hidden prompt below; do not put passwords in shell commands, source control, or ordinary Render logs. Use three independently generated, distinct passwords, each at least 16 characters, with at least three of lowercase, uppercase, number, and symbol, and no more than 72 UTF-8 bytes.
+The development-only role-check routes under `/api/v1/auth/test` are not mounted in production. Audit events are persisted internally; there is no public audit-list endpoint.
 
-```bash
-set +x
-clear_provisioning_inputs() {
-  unset PROVISION_ADMIN_EMAIL PROVISION_ADMIN_PASSWORD
-  unset PROVISION_ANALYST_EMAIL PROVISION_ANALYST_PASSWORD
-  unset PROVISION_VIEWER_EMAIL PROVISION_VIEWER_PASSWORD
-}
-trap clear_provisioning_inputs EXIT HUP INT TERM
-read -r -p "ADMIN email: " PROVISION_ADMIN_EMAIL
-printf "ADMIN password: "
-IFS= read -r -s PROVISION_ADMIN_PASSWORD
-printf '\n'
-read -r -p "ANALYST email: " PROVISION_ANALYST_EMAIL
-printf "ANALYST password: "
-IFS= read -r -s PROVISION_ANALYST_PASSWORD
-printf '\n'
-read -r -p "VIEWER email: " PROVISION_VIEWER_EMAIL
-printf "VIEWER password: "
-IFS= read -r -s PROVISION_VIEWER_PASSWORD
-printf '\n'
-export PROVISION_ADMIN_EMAIL PROVISION_ADMIN_PASSWORD
-export PROVISION_ANALYST_EMAIL PROVISION_ANALYST_PASSWORD
-export PROVISION_VIEWER_EMAIL PROVISION_VIEWER_PASSWORD
-npm run db:provision-production-users
-provision_status=$?
-clear_provisioning_inputs
-trap - EXIT HUP INT TERM
-if [ "$provision_status" -ne 0 ]; then exit "$provision_status"; fi
-```
+## Limitations
 
-The script requires `NODE_ENV=production`, requires all six variables, and fails without updating anything if an account is missing, has the wrong role, or the input is invalid. It uses bcrypt and a single database transaction. It supplies only the password hash to Prisma; Prisma may also refresh the User `updatedAt` field. Roles, transactions, and workflow records are not changed. Never run this script as part of deployment automation. Afterward, verify login with each newly provisioned account without printing tokens. No production credential provisioning has been performed as part of this preparation.
-
-### Post-deployment smoke checks
-
-Replace `<render-service>` with the deployed Render hostname:
-
-```powershell
-$api = "https://<render-service>"
-Invoke-RestMethod "$api/api/v1/health"
-Invoke-RestMethod "$api/api/v1/health/ready"
-
-$credential = Get-Credential -Message "Use an approved production smoke-test account"
-$loginBody = @{
-    email = $credential.UserName
-    password = $credential.GetNetworkCredential().Password
-} | ConvertTo-Json
-$login = Invoke-RestMethod "$api/api/v1/auth/login" -Method Post `
-    -ContentType "application/json" -Body $loginBody
-$headers = @{ Authorization = "Bearer $($login.data.token)" }
-Invoke-RestMethod "$api/api/v1/auth/me" -Headers $headers
-Invoke-RestMethod "$api/api/v1/transactions?page=1&pageSize=1" -Headers $headers
-```
-
-Run the authenticated checks only after approved, individually provisioned credentials are available. Do not run workflow execution as a deployment smoke test.
-
-An optional intent/workflow-planning check requires an approved ADMIN or ANALYST account and writes a workflow and audit record. Perform it only when that test data is acceptable. Keep workflow execution out of release smoke checks. Do not treat deployment as successful until the live readiness endpoint and authenticated API checks succeed.
+WebIntentOS is a hackathon demonstration for investigating synthetic financial records. It does not connect to banks, payment processors, or real transaction systems. Its workflows are limited to registered read-only investigation actions; they do not transfer money, issue refunds, or change transaction records. Gemini interpretation is limited to the supported intent types, and unsupported instructions are rejected.
