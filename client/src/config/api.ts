@@ -4,4 +4,7 @@ if (!apiUrl) {
   throw new Error("VITE_API_URL is not configured");
 }
 
-export const API_BASE_URL = apiUrl.replace(/\/$/, "");
+const normalizedApiUrl = apiUrl.replace(/\/+$/, "");
+export const API_BASE_URL = normalizedApiUrl.endsWith("/api")
+  ? normalizedApiUrl
+  : `${normalizedApiUrl}/api`;
